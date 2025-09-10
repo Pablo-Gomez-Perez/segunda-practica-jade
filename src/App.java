@@ -1,0 +1,69 @@
+import jade.core.Agent;
+import jade.core.Profile;
+import jade.core.ProfileImpl;
+import jade.core.behaviours.OneShotBehaviour;
+import jade.core.behaviours.CyclicBehaviour;
+import jade.lang.acl.ACLMessage;
+import jade.wrapper.*;
+import jade.wrapper.AgentContainer;
+import jade.wrapper.AgentController;
+import jade.wrapper.StaleProxyException;
+import java.util.Scanner;
+
+public class App {
+    // Agente que envía datos al segundo agente
+    public static class SenderAgent extends Agent {
+        @Override
+        protected void setup() {
+            System.out.println("Agente 1 listo. Introduce un mensaje para enviarlo:");
+            addBehaviour(new OneShotBehaviour() {
+                @Override
+                public void action() {
+                    Scanner scanner = new Scanner(System.in);
+                    String input = scanner.nextLine();
+                    ACLMessage msg = new ACLMessage(ACLMessage.INFORM);
+                    msg.addReceiver(new jade.core.AID("ReceiverAgent", jade.core.AID.ISLOCALNAME));
+                    msg.setContent(input);
+                    send(msg);
+                    System.out.println("Mensaje enviado: " + input);
+                }
+            });
+        }
+    }
+
+    // Agente que recibe el mensaje y lo imprime
+    public static class ReceiverAgent extends Agent {
+        @Override
+        protected void setup() {
+            System.out.println("Agente 2 esperando mensajes...");
+            addBehaviour(new CyclicBehaviour() {
+                @Override
+                public void action() {
+                    ACLMessage msg = receive();
+                    if (msg != null) {
+                        System.out.println("Mensaje recibido: " + msg.getContent());
+                    } else {
+                        block();
+                    }
+                }
+            });
+        }
+    }
+
+    // Clase para iniciar la plataforma JADE y los agentes con GUI habilitada
+    public static void main(String[] args) {
+        jade.core.Runtime rt = jade.core.Runtime.instance();
+        rt.setCloseVM(true);
+        jade.core.Profile p = new jade.core.ProfileImpl();
+        p.setParameter(jade.core.Profile.GUI, "true");
+        AgentContainer container = rt.createMainContainer(p);
+        try {
+            AgentController sender = container.createNewAgent("SenderAgent", SenderAgent.class.getName(), null);
+            AgentController receiver = container.createNewAgent("ReceiverAgent", ReceiverAgent.class.getName(), null);
+            receiver.start();
+            sender.start();
+        } catch (StaleProxyException e) {
+            e.printStackTrace();
+        }
+    }
+}
